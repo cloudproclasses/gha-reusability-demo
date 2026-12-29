@@ -1,0 +1,83 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Cancel outdated PR runs, but never interrupt a deployment
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      # Local actions (./.github/actions/...) exist only after checkout
+      - uses: actions/checkout@v7
+
+      - name: Setup and test (composite action)
+        uses: ./.github/actions/setup-and-test
+        with:
+          working-directory: app
+
+      - name: Lint Dockerfile (Docker action)
+        uses: ./.github/actions/lint-dockerfile
+        with:
+          dockerfile: app/Dockerfile
+
+      - name: Create image tag (JavaScript action)
+        id: tag
+        uses: ./.github/actions/image-tag
+
+      - name: Build image
+        env:
+          IMAGE: ${{ steps.tag.outputs.image }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: docker build --build-arg APP_VERSION="$VERSION" -t "$IMAGE" app
+
+      - uses: docker/login-action@v4
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Push image
+        if: github.event_name == 'push'
+        env:
+          IMAGE: ${{ steps.tag.outputs.image }}
+        run: docker push "$IMAGE"
+
+  # The same reusable workflow is called twice with different inputs
+  staging:
+    needs: build
+    if: github.event_name == 'push'
+    permissions:
+      packages: read
+    uses: ./.github/workflows/reusable-deploy.yml
+    with:
+      environment: staging
+      image: ${{ needs.build.outputs.image }}
+      version: ${{ needs.build.outputs.version }}
+
+  production:
+    needs: [build, staging]
+    permissions:
+      packages: read
+    uses: ./.github/workflows/reusable-deploy.yml
+    with:
+      environment: production
+      image: ${{ needs.build.outputs.image }}
+      version: ${{ needs.build.outputs.version }}

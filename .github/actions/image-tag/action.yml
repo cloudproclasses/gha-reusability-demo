@@ -1,0 +1,18 @@
+# JAVASCRIPT ACTION: runs our own code directly on the runner
+name: Image tag
+description: Create a valid, unique container image name for this commit
+
+inputs:
+  registry:
+    description: Container registry host
+    default: ghcr.io
+
+outputs:
+  image:
+    description: Full image name, e.g. ghcr.io/owner/repo:sha-1a2b3c4
+  version:
+    description: Version only, e.g. sha-1a2b3c4
+
+runs:
+  using: node24
+  main: index.js

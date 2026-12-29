@@ -1,0 +1,26 @@
+# COMPOSITE ACTION: bundles several steps into one
+name: Setup and test
+description: Install Node.js, install dependencies and run the tests
+
+inputs:
+  node-version:
+    description: Node.js version
+    default: "24"
+  working-directory:
+    description: Folder that contains package.json
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - run: npm ci
+      shell: bash # "shell" is mandatory in composite actions
+      working-directory: ${{ inputs.working-directory }}
+
+    - run: npm test
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}

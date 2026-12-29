@@ -1,0 +1,14 @@
+# DOCKER ACTION: runs a tool inside its own container
+name: Lint Dockerfile
+description: Check a Dockerfile against best practices using Hadolint
+
+inputs:
+  dockerfile:
+    description: Path to the Dockerfile
+    default: Dockerfile
+
+runs:
+  using: docker
+  image: Dockerfile # built from the Dockerfile in this folder
+  args:
+    - ${{ inputs.dockerfile }}
